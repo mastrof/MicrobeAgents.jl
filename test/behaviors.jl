@@ -152,3 +152,12 @@ MicrobeAgents.copybehavior(b::Shared) = b
         @test transition_weights(motilepattern(m), 3) == [0.0, 0.0, 0.0, 1.0] # unchanged
     end
 end
+
+@testset "Negative biases do not cancel out" begin
+    model = StandardABM(Microbe{2}, ContinuousSpace((100.0, 100.0)), 0.1)
+    motility = RunTumble([20.0], 1.0, Isotropic(2))
+    negative = Behavior(bias = (m, model) -> -2.0)
+    m = add_agent!(model; motility, behaviors = (negative, negative))
+    @test bias(m, model) == 0
+    @test switching_probability(m, model) == 0
+end

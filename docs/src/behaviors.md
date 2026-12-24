@@ -77,10 +77,62 @@ MicrobeAgents.affect!(f::Fatigue, microbe, model) = (f.level += f.rate * abmtime
 MicrobeAgents.speed_factor(f::Fatigue, microbe) = exp(-f.level)
 ```
 
+## Chemical fields
+
+Chemotaxis behaviors sense a [`ChemicalField`](@ref), stored in the model properties
+under the key `:chemicalfield`. A field is defined by functions of the microbe and
+the model:
+
+```julia
+attractant = ChemicalField{2}(;
+    concentration_field = (microbe, model) -> 0.01 * position(microbe)[1], # μM
+    concentration_gradient = (microbe, model) -> SVector(0.01, 0.0),       # μM/μm
+    concentration_ramp = (microbe, model) -> 0.0,                          # μM/s
+    diffusivity = (microbe, model) -> 608.0,                               # μm²/s
+)
+model = StandardABM(Microbe{2}, space, dt;
+    properties = Dict(:chemicalfield => attractant))
+```
+
+The gradient must return an `SVector`, the other functions a `Float64`.
+Omitted functions default to zero (608 μm²/s for the diffusivity). The gradient and the
+ramp (the time derivative of the concentration) are not derived from
+`concentration_field`: define them too if a behavior needs them, as `BrownBerg` and
+`Brumley` do. `Celani` and `Xie` only use the concentration and the diffusivity.
+
+## Multiple chemical fields
+
+Any model property holding an `AbstractChemicalField` is a chemical field, and
+`:chemicalfield` is the default one. Chemotaxis behaviors sense the default field
+unless given a `field` keyword; use one behavior per field, each with its own
+parameters and internal state:
+
+```julia
+model = StandardABM(Microbe{2}, space, dt;
+    properties = Dict(:chemicalfield => attractant, :repellent => repellent))
+add_agent!(model; motility,
+    behaviors = (
+        BrownBerg(gain = 660),
+        BrownBerg(field = :repellent, gain = -400, receptor_binding_constant = 30),
+    ))
+```
+
+Biases multiply across behaviors. For `BrownBerg` (`exp(-g S)`) this makes the
+signals additive in log-rate; for the other models (e.g. `1 + β s` in `Xie`) the
+combination is a product. A negative bias counts as zero, so two signals that both
+suppress tumbling never cancel out. Naming a field the model does not have throws an `ArgumentError`
+when the microbe is added.
+
+Custom behaviors can read a named field through `concentration(microbe, model, key)`,
+`gradient(...)`, `time_derivative(...)` and `diffusivity(...)`, and should call
+`MicrobeAgents.check_field(model, key)` in `initialize!` so that a wrong name fails
+when the microbe is added. Note that the default key was renamed from
+`:chemoattractant` to `:chemicalfield`.
+
 ## Sharing measurements
 
-`concentration`, `gradient`, `time_derivative` and `chemoattractant_diffusivity`
-are evaluated at most once per microbe per step, however many behaviors ask
+`concentration`, `gradient`, `time_derivative` and `diffusivity`
+are evaluated at most once per microbe per step *per field*, however many behaviors ask
 for them. For other expensive quantities, define a sensor behavior placed
 before the behaviors that use it; it stores the value in its own field, and
 the others read it by name or through `findbehavior`.

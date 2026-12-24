@@ -21,13 +21,15 @@ affect!(f::Function, microbe, model) = (f(microbe, model); nothing)
     bias(behavior, microbe, model)
 Hook returning a multiplicative factor on the rate of switching out of
 biased motile states (see `biased`). Default: `1.0`.
+Negative values count as zero (no switching).
 
     bias(microbe, model)
-Total bias of `microbe`, i.e. the product of `bias` over its behaviors.
+Total bias of `microbe`, i.e. the product of `bias` over its behaviors,
+each clamped to be non-negative.
 """
 bias(b, microbe, model) = 1.0
 bias(microbe::AbstractMicrobe, model) =
-    _prod(b -> bias(b, microbe, model), values(behaviors(microbe)))
+    _prod(b -> max(0.0, bias(b, microbe, model)), values(behaviors(microbe)))
 
 """
     speed_factor(behavior, microbe)

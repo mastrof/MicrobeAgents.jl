@@ -22,15 +22,15 @@ random_speed
 random_velocity
 ```
 
-## [Chemoattractants](@id Chemoattractants)
+## [Chemical fields](@id ChemicalFields)
 ```@docs
 AbstractChemicalField
 ChemicalField
-chemoattractant
+chemicalfield
 concentration
 gradient
 time_derivative
-chemoattractant_diffusivity
+diffusivity
 ```
 
 ## [Obstacles](@id Obstacles)

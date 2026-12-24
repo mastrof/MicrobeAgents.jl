@@ -20,14 +20,17 @@ See `Agents.AgentBasedModel` for detailed information on the keyword arguments.
 **Default `properties`**
 
 When a model is created, a default set of properties is included in the model
-(`chemoattractant`, `field_cache` and `obstacles`):
+(`chemicalfield`, `field_cache` and `obstacles`):
 ```
 Dict(
-    :chemoattractant => ChemicalField{D}(),
-    :field_cache => FieldCache{D}(), # internal, per-step cache of field quantities
+    :chemicalfield => ChemicalField{D}(),
+    :field_cache => FieldCache{D}(properties), # internal, per-step cache of field quantities
     :obstacles => () # Tuple of `Obstacles` sets (a single set is also accepted)
 )
 ```
+Any property whose value is an `AbstractChemicalField` is a chemical field,
+selected by behaviors through their `field` keyword; `:field_cache` is internal
+and always rebuilt.
 By including these default properties, we make sure that chemotactic behaviors
 will work even without extra user intervention.
 All these properties can be overwritten by simply passing an equivalent key
@@ -45,12 +48,16 @@ function Agents.StandardABM(
     warn = true,
 ) where {D,A<:AbstractMicrobe{D}}
     _check_properties(properties)
+    default_provided = _haskey(properties, :chemicalfield)
     properties = (;
         make_default_abm_properties(D)...,
         properties...,
         timestep = timestep
     )
-    properties = merge(properties, (obstacles = _check_obstacles(properties.obstacles, space),))
+    properties = merge(properties, (;
+        obstacles = _check_obstacles(properties.obstacles, space),
+        field_cache = FieldCache{D}(properties; default_provided),
+    ))
     StandardABM(T, space;
         agent_step!, model_step!, container,
         scheduler, properties, rng, agents_first, warn
@@ -58,12 +65,18 @@ function Agents.StandardABM(
 end
 
 
+_haskey(properties::AbstractDict, k) = haskey(properties, k)
+_haskey(properties, k) = hasproperty(properties, k)
+
 function _check_properties(properties)
-    has = properties isa AbstractDict ? haskey(properties, :affect!) :
-        hasproperty(properties, :affect!)
-    has && throw(ArgumentError(
+    _haskey(properties, :affect!) && throw(ArgumentError(
         "the `:affect!` model property was removed; per-step logic is now passed " *
         "per agent as `add_agent!(model; ..., behaviors = (f,))` (see the Behaviors docs)"))
+    _haskey(properties, :chemoattractant) && !_haskey(properties, :chemicalfield) && @warn(
+        "the default chemical field key is now `:chemicalfield` (renamed from " *
+        "`:chemoattractant`); the property `:chemoattractant` is an extra field, and " *
+        "behaviors sense `:chemicalfield` unless given `field = :chemoattractant`")
+    return nothing
 end
 
 function Agents.add_agent!(
@@ -125,7 +138,6 @@ function Agents.add_agent!(
 end
 
 make_default_abm_properties(D) = Dict(
-    :chemoattractant => ChemicalField{D}(),
-    :field_cache => FieldCache{D}(),
+    :chemicalfield => ChemicalField{D}(),
     :obstacles => (),
 )

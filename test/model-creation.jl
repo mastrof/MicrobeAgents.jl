@@ -9,7 +9,7 @@ using Random
         model = StandardABM(Microbe{D}, space, timestep)
         @test model isa StandardABM
         @test abmtimestep(model) == timestep
-        @test chemoattractant(model) isa ChemicalField{D}
+        @test chemicalfield(model) isa ChemicalField{D}
         @test obstacles(model) == ()
         # user properties are merged with the defaults
         model = StandardABM(Microbe{D}, space, timestep; properties = Dict(:foo => 1))
@@ -50,7 +50,7 @@ using Random
             concentration_field(microbe, model) = C
             chemo = ChemicalField{D}(; concentration_field)
             s = ContinuousSpace(ones(SVector{D}))
-            model = StandardABM(Microbe{D}, s, 1.0; properties = Dict(:chemoattractant => chemo))
+            model = StandardABM(Microbe{D}, s, 1.0; properties = Dict(:chemicalfield => chemo))
             add_agent!(model; motility = RunTumble([30.0], 0.67, Isotropic(D)), behaviors = (Celani(),))
             # initialized at steady state: no transient response in a constant field
             @test all(1:20) do _
