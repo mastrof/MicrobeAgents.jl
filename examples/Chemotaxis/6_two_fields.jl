@@ -12,6 +12,7 @@ so that both gradients push towards positive `x`.
 We compare a population sensing only the attractant with one sensing both.
 =#
 using MicrobeAgents
+using DataFrames
 using Plots
 using Random
 
@@ -27,22 +28,24 @@ repellent = ChemicalField{2}(;
 )
 dt = 0.1 # s
 model = StandardABM(Microbe{2}, space, dt;
-    properties = Dict(:chemicalfield => attractant, :repellent => repellent),
+    properties = Dict(:attractant => attractant, :repellent => repellent),
     rng = Xoshiro(42),
 )
 
 #=
-The attractant-only population carries one `BrownBerg`; the other carries a second
+The attractant-only population carries one `Celani`; the other carries a second
 one tied to the `:repellent` field, with a negative `gain`.
 Biases multiply across behaviors, so the two signals combine.
 =#
 motility = RunTumble([30.0], 1.0, Isotropic(2))
-attract = BrownBerg(gain = 660, receptor_binding_constant = 5)
-repel = BrownBerg(field = :repellent, gain = -660, receptor_binding_constant = 5)
-center = SVector(L / 2, L / 2)
+attract = Celani(field=:attractant, chemotactic_precision=50, gain=20)
+repel = Celani(field=:repellent, chemotactic_precision=50, gain=-20)
+center = SVector(L/2, L/2)
+radius = 0.5
+rotational_diffusivity = 0.05
 for _ in 1:100
-    add_agent!(center, model; motility, behaviors = (attract,))        # attractant only
-    add_agent!(center, model; motility, behaviors = (attract, repel))  # attractant + repellent
+    add_agent!(center, model; radius, rotational_diffusivity, motility, behaviors=(attract,))
+    add_agent!(center, model; radius, rotational_diffusivity, motility, behaviors=(attract, repel))
 end
 
 #=
@@ -54,21 +57,23 @@ meanx(ids) = sum(position(model[i])[1] for i in ids) / length(ids)
 attr_ids = 1:2:200
 both_ids = 2:2:200
 
-nsteps = 1000 # 100 s, before the front reaches the wall
-x_attr = [meanx(attr_ids)]
-x_both = [meanx(both_ids)]
-for _ in 1:nsteps
-    run!(model, 1)
-    push!(x_attr, meanx(attr_ids))
-    push!(x_both, meanx(both_ids))
-end
+nsteps = 3000 # 300 s
+adf, = run!(model, nsteps; adata=[position])
+transform!(adf, :position => ByRow(identity) => [:x, :y])
+gdf = groupby(adf, :id)
 
-t = (0:nsteps) .* dt
-plot(t, x_attr; lw = 2, label = "attractant")
-plot!(t, x_both; lw = 2, label = "attractant + repellent")
-plot!(xlabel = "time (s)", ylabel = "mean x (μm)", legend = :topleft)
+plot(xlabel="x (μm)", ylabel="y (μm)")
+xlims!(0, L)
+ylims!(0, L)
+for g in gdf
+    color = isodd(first(g.id)) ? 1 : 2
+    plot!(g.x[end-150:end], g.y[end-150:end]; color, lab=false)
+    scatter!([g.x[end]], [g.y[end]]; color, msw=0, lab=false)
+end
+plot!()
 
 #=
-Both populations climb the attractant gradient, and the second one is also
+Both populations climb the attractant gradient,
+but the second one (in orange) is also
 pushed away from the repellent, so it drifts faster.
 =#
