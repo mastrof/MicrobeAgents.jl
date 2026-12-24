@@ -22,7 +22,7 @@ random_speed
 random_velocity
 ```
 
-## [Chemoattractants](@id Chemoattractants)
+## [Chemical fields](@id ChemicalFields)
 ```@docs
 AbstractChemicalField
 ChemicalField
@@ -31,6 +31,29 @@ concentration
 gradient
 time_derivative
 diffusivity
+```
+
+## [Obstacles](@id Obstacles)
+```@docs
+Obstacles
+Walls
+AbstractObstacle
+ObstacleSphere
+ObstacleHalfSpace
+ObstacleBox
+ObstacleCapsule
+ObstacleSDF
+sdf
+MicrobeAgents.surface_normal
+SurfaceContact
+contact!
+Halt
+Slide
+Reflect
+Randomize
+obstacles
+nearest_surface
+random_free_position
 ```
 
 ## [Utils](@id Utils)

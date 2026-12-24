@@ -8,23 +8,12 @@ using Random
         space = ContinuousSpace(ones(SVector{D}))
         model = StandardABM(Microbe{D}, space, timestep)
         @test model isa StandardABM
-        @test Set(keys(abmproperties(model))) == Set((
-            :timestep,
-            :chemicalfield,
-            :field_cache
-        ))
-        @test MicrobeAgents.field_cache(model).keys == [:chemicalfield]
-    end
-
-    @testset "Renamed default field key" begin
-        space = ContinuousSpace((10.0, 10.0))
-        F = ChemicalField{2}()
-        mk(props) = StandardABM(Microbe{2}, space, 1.0; properties = props, warn = false)
-        @test_logs (:warn, r"chemicalfield") mk(Dict(:chemoattractant => F))
-        @test_logs (:warn, r"chemicalfield") mk((; chemoattractant = F))
-        @test_logs min_level = Base.CoreLogging.Warn mk(Dict(:chemoattractant => F, :chemicalfield => F))
-        @test_logs min_level = Base.CoreLogging.Warn mk(Dict(:other => F))
-        @test_logs min_level = Base.CoreLogging.Warn mk(Dict())
+        @test abmtimestep(model) == timestep
+        @test chemicalfield(model) isa ChemicalField{D}
+        @test obstacles(model) == ()
+        # user properties are merged with the defaults
+        model = StandardABM(Microbe{D}, space, timestep; properties = Dict(:foo => 1))
+        @test abmproperties(model)[:foo] == 1 && obstacles(model) == ()
     end
 
     @testset "Base Microbe type" begin
@@ -62,11 +51,12 @@ using Random
             chemo = ChemicalField{D}(; concentration_field)
             s = ContinuousSpace(ones(SVector{D}))
             model = StandardABM(Microbe{D}, s, 1.0; properties = Dict(:chemicalfield => chemo))
-            add_agent!(model; motility = RunTumble([30.0], 0.67, 0.1), behaviors = (Celani(),))
-            c = model[1].behaviors[1]
-            λ = 1 / c.memory
-            @test c.state == 0.0
-            @test c.markovian_variables == [C/λ, C/λ^2, 2C/λ^3]
+            add_agent!(model; motility = RunTumble([30.0], 0.67, Isotropic(D)), behaviors = (Celani(),))
+            # initialized at steady state: no transient response in a constant field
+            @test all(1:20) do _
+                run!(model, 1)
+                bias(model[1], model) ≈ 1
+            end
         end
     end
 end

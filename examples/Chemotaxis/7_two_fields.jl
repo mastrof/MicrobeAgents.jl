@@ -2,8 +2,9 @@
 
 #=
 Microbes can respond to several chemicals at once. Each chemical is a model
-property holding a `ChemicalField`; `:chemicalfield` is the default one.
-A behavior senses the field named by its `field` keyword, so a microbe that
+property holding a `ChemicalField`, with a name of our choice.
+A behavior senses the field named by its `field` keyword
+(`:chemicalfield` if unspecified), so a microbe that
 is attracted to one substance and repelled by another carries one behavior
 per substance, each with its own parameters.
 
@@ -51,12 +52,8 @@ end
 #=
 Agents are added alternately, so odd ids belong to the attractant-only population
 and even ids to the other one.
-We record the mean `x` of each population along the run.
+We run the simulation and plot the last 15 s of each trajectory.
 =#
-meanx(ids) = sum(position(model[i])[1] for i in ids) / length(ids)
-attr_ids = 1:2:200
-both_ids = 2:2:200
-
 nsteps = 3000 # 300 s
 adf, = run!(model, nsteps; adata=[position])
 transform!(adf, :position => ByRow(identity) => [:x, :y])

@@ -48,6 +48,13 @@ include("rotations.jl")
 include("fields.jl")
 include("behaviors.jl")
 
+# solid obstacles
+include("obstacles/primitives.jl")
+include("obstacles/contact.jl")
+include("obstacles/index.jl")
+include("obstacles/obstacles.jl")
+include("obstacles/translation.jl")
+
 include("microbes.jl")
 include("microbe_step.jl")
 include("model.jl")
@@ -66,5 +73,10 @@ include("pathfinder.jl")
 
 # submodules
 include("submodules/Analysis/Analysis.jl")
+
+# documented extension points for behavior authors (`public` requires Julia ≥ 1.11)
+@static if VERSION >= v"1.11"
+    eval(Meta.parse("public copybehavior, invalidate_field_cache!"))
+end
 
 end
