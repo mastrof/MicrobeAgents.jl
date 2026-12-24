@@ -35,10 +35,13 @@ mutable struct FieldCache{D}
     keys::Vector{Symbol}
     fields::Vector{AbstractChemicalField{D}}
     slots::Vector{FieldSlot{D}}
+    # a behavior sensing the default field should trigger a (single) warning,
+    # because the model only defines fields under other names
+    warn_default::Bool
 end
 
 # collect every `AbstractChemicalField` property, default field first
-function FieldCache{D}(props) where {D}
+function FieldCache{D}(props; default_provided = true) where {D}
     default = getproperty(props, :chemicalfield)
     default isa AbstractChemicalField{D} || throw(ArgumentError(
         "property `:chemicalfield` must be an `AbstractChemicalField{$D}`, got $(typeof(default))"))
@@ -50,7 +53,9 @@ function FieldCache{D}(props) where {D}
     ks = [k for k in keys(props) if k !== :chemicalfield && getproperty(props, k) isa AbstractChemicalField]
     pushfirst!(ks, :chemicalfield)
     fields = AbstractChemicalField{D}[getproperty(props, k) for k in ks]
-    FieldCache{D}(0, ks, fields, [FieldSlot{D}() for _ in ks])
+    # the legacy `:chemoattractant` key has its own warning at model creation
+    warn_default = !default_provided && length(ks) > 1 && :chemoattractant ∉ ks
+    FieldCache{D}(0, ks, fields, [FieldSlot{D}() for _ in ks], warn_default)
 end
 
 const _CONCENTRATION_BIT = 0x01
@@ -93,9 +98,21 @@ end
 """
     MicrobeAgents.check_field(model, key::Symbol)
 Throw an `ArgumentError` unless `model` has a chemical field stored under the
-property `key`.
+property `key`. Warn (once per model) if `key` is the default `:chemicalfield`
+but the model only defines fields under other names.
 """
-check_field(model::ABM, key::Symbol) = (_index(field_cache(model), key); nothing)
+function check_field(model::ABM, key::Symbol)
+    cache = field_cache(model)
+    _index(cache, key)
+    if key === :chemicalfield && cache.warn_default
+        cache.warn_default = false
+        @warn("a behavior senses the default field `:chemicalfield`, which is zero " *
+            "everywhere because the model only defines " *
+            join((":$k" for k in cache.keys if k !== :chemicalfield), ", ") *
+            "; select one of them with the `field` keyword")
+    end
+    return nothing
+end
 
 # `compute(field, microbe, model)` evaluates the quantity (a non-capturing function,
 # so that no closure is allocated when it is passed to a non-inlined method).

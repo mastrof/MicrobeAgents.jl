@@ -48,6 +48,7 @@ function Agents.StandardABM(
     warn = true,
 ) where {D,A<:AbstractMicrobe{D}}
     _check_properties(properties)
+    default_provided = _haskey(properties, :chemicalfield)
     properties = (;
         make_default_abm_properties(D)...,
         properties...,
@@ -55,7 +56,7 @@ function Agents.StandardABM(
     )
     properties = merge(properties, (;
         obstacles = _check_obstacles(properties.obstacles, space),
-        field_cache = FieldCache{D}(properties),
+        field_cache = FieldCache{D}(properties; default_provided),
     ))
     StandardABM(T, space;
         agent_step!, model_step!, container,
