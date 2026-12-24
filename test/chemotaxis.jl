@@ -91,6 +91,49 @@ chemobias(m, model) = bias(m.behaviors.chemotaxis, m, model)
         @test bias(model[2], model) ≈ 1
     end
 
+    @testset "Multiple fields" begin
+        # attractant increasing and repellent decreasing along x
+        A = ChemicalField{2}(; XGRAD...)
+        R = ChemicalField{2}(;
+            concentration_field = (m, model) -> (100 - position(m)[1]) / 10,
+            concentration_gradient = (m, model) -> SVector(-1/10, 0.0),
+        )
+        model = StandardABM(Microbe{2}, ContinuousSpace((100.0, 100.0); periodic = false), 0.1;
+            properties = Dict(:repellent => R, :chemicalfield => A))
+        attr = BrownBerg(gain = 600)
+        rep = BrownBerg(field = :repellent, gain = -400, receptor_binding_constant = 30, memory = 2)
+        ma = add_aligned!(model, (attr,))
+        mr = add_aligned!(model, (rep,))
+        both = add_aligned!(model, (attr, rep))
+        run!(model, 1)
+        # each signal extends runs, and biases multiply
+        @test bias(ma, model) < 1 && bias(mr, model) < 1
+        @test bias(both, model) ≈ bias(ma, model) * bias(mr, model)
+        # unknown field: no agent is added
+        @test_throws ArgumentError add_aligned!(model, (BrownBerg(field = :nope),))
+        @test MicrobeAgents.Agents.nagents(model) == 3
+
+        # every sensing behavior reads the selected field only
+        @testset "$(nameof(typeof(b)))" for b in (
+            BrownBerg(field = :repellent), Brumley(field = :repellent, chemotactic_precision = 0),
+            Celani(field = :repellent), Xie(field = :repellent), Chemokinesis(field = :repellent),
+            SonMenolascina(field = :repellent),
+        )
+            reads = Dict(:chemicalfield => 0, :repellent => 0)
+            spy(k) = ChemicalField{2}(;
+                concentration_field = (m, model) -> (reads[k] += 1; 1.0),
+                concentration_gradient = (m, model) -> (reads[k] += 1; SVector(0.1, 0.0)),
+                concentration_ramp = (m, model) -> (reads[k] += 1; 0.0),
+                diffusivity = (m, model) -> (reads[k] += 1; 608.0),
+            )
+            model = StandardABM(Microbe{2}, ContinuousSpace((100.0, 100.0)), 0.1;
+                properties = Dict(k => spy(k) for k in keys(reads)))
+            add_aligned!(model, b isa NamedTuple ? b : (b,))
+            run!(model, 2)
+            @test reads[:repellent] > 0 && reads[:chemicalfield] == 0
+        end
+    end
+
     @testset "Noisy sensing requires a finite radius" begin
         model = chemo_model(FLAT)
         motility = RunTumble([20.0], Inf, Isotropic(2))

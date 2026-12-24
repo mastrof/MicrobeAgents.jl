@@ -95,8 +95,9 @@ add_agent!(model; motility,
 ```
 
 Biases multiply across behaviors. For `BrownBerg` (`exp(-g S)`) this makes the
-signals additive in log-rate; for `Xie` and `Brumley` (`1 + β s`) the combination is
-a product. Naming a field the model does not have throws an `ArgumentError`
+signals additive in log-rate; for the other models (e.g. `1 + β s` in `Xie`) the
+combination is a product. A negative bias counts as zero, so two signals that both
+suppress tumbling never cancel out. Naming a field the model does not have throws an `ArgumentError`
 when the microbe is added.
 
 Custom behaviors can read a named field through `concentration(microbe, model, key)`,
