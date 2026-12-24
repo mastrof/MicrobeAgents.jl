@@ -77,6 +77,29 @@ MicrobeAgents.affect!(f::Fatigue, microbe, model) = (f.level += f.rate * abmtime
 MicrobeAgents.speed_factor(f::Fatigue, microbe) = exp(-f.level)
 ```
 
+## Chemical fields
+
+Chemotaxis behaviors sense a [`ChemicalField`](@ref), stored in the model properties
+under the key `:chemicalfield`. A field is defined by functions of the microbe and
+the model:
+
+```julia
+attractant = ChemicalField{2}(;
+    concentration_field = (microbe, model) -> 0.01 * position(microbe)[1], # μM
+    concentration_gradient = (microbe, model) -> SVector(0.01, 0.0),       # μM/μm
+    concentration_ramp = (microbe, model) -> 0.0,                          # μM/s
+    diffusivity = (microbe, model) -> 608.0,                               # μm²/s
+)
+model = StandardABM(Microbe{2}, space, dt;
+    properties = Dict(:chemicalfield => attractant))
+```
+
+The gradient must return an `SVector`, the other functions a `Float64`.
+Omitted functions default to zero (608 μm²/s for the diffusivity). The gradient and the
+ramp (the time derivative of the concentration) are not derived from
+`concentration_field`: define them too if a behavior needs them, as `BrownBerg` and
+`Brumley` do. `Celani` and `Xie` only use the concentration and the diffusivity.
+
 ## Multiple chemical fields
 
 Any model property holding an `AbstractChemicalField` is a chemical field, and
